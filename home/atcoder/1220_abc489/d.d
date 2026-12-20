@@ -5,43 +5,10 @@ void problem() {
   auto A = scan!int(N).map!"a - 1".array;
 
   auto solve() {
-    auto visited = new bool[](N);
-    auto routeAt = new int[](N);
-    routeAt[] = -1;
-    int[] route;
-    int ans;
-    auto routed = new int[](0).redBlackTree;
+    auto graph = new int[][](N, 0);
+    foreach(u, v; A.enumerate(0)) graph[u] ~= v;
 
-    bool dfs(int cur) {
-      if (visited[cur]) return true;
-
-      if (routeAt[cur] != -1) {
-        // deb([cur, routeAt[cur]], route);
-        ans += route.length.to!int - routeAt[cur];
-        foreach(r; route[routeAt[cur]..$]) {
-          visited[r] = true;
-          routeAt[r] = -1;
-        }
-        route = [];
-        return true;
-      }
-
-      routed.insert(cur);
-
-      routeAt[cur] = route.length.to!int;
-      route ~= cur;
-      dfs(A[cur]);
-      route.length = max(0, route.length.to!int - 1);
-      routeAt[cur] = -1;
-      return false;
-    }
-
-    foreach(i; 0..N) {
-      dfs(i);
-      foreach(r; routed) visited[r] = true;
-      routed.clear();
-    }
-    return ans;
+    return scc(graph).map!"a.length".filter!"a > 1".sum;
   }
 
   outputForAtCoder(&solve);
@@ -158,16 +125,43 @@ auto asTuples(int L, T)(T matrix) {
 int[][] scc(int[][] graph) {
   bool[] visited = new bool[](graph.length);
   int[] depth = new int[](graph.length);
+  int d;
 
-  int dfs(int cur, int d = 0) {
+  int dfsForward(int cur) {
+    if (visited[cur]) return 0;
     visited[cur] = true;
+    
     foreach(next; graph[cur]) {
-      if (!visited[next]) d += dfs(next, d);
+      dfsForward(next);
     }
-    return d;
+    return depth[cur] = ++d;
+  }
+  foreach(i; 0..graph.length.to!int) dfsForward(i);
+  depth.deb;
+
+  auto revGraph = new int[][](graph.length, 0);
+  foreach(u, v; graph.enumerate(0)) foreach(w; v) revGraph[w] ~= u;
+
+  visited[] = false;
+  int[][] cycles;
+  foreach(f; depth.enumerate(0).array.sort!"a[1] > b[1]".map!"a[0]") {
+    int[] route;
+    bool dfsRetro(int cur) {
+      if (visited[cur]) return false;
+      
+      visited[cur] = true;
+      route ~= cur;
+      foreach(next; revGraph[cur]) {
+        if (dfsRetro(next)) break;
+      }
+      return true;
+    }
+
+    if (!visited[f]) {
+      dfsRetro(f);
+      cycles ~= route;
+    }
   }
 
-  foreach(i; 0..graph.length.to!int) dfs(i);
-
-  return [][];
+  return cycles;
 }
